@@ -11,3 +11,6 @@ dist
 
 # Database backups contain all business data
 backups/
+
+# One-time secrets file for the first deploy (wrangler deploy --secrets-file). Delete after use.
+secrets*.json
