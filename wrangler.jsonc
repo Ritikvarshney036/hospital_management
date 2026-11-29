@@ -1,10 +1,31 @@
-// Cloudflare Workers config: serves the built static site from ./dist
+// Cloudflare Workers config
+//  - worker/index.js handles /api/* (medicines stored in D1)
+//  - everything else is the built React site in ./dist
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "hospital-management",
+  "main": "worker/index.js",
   "compatibility_date": "2025-09-01",
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "single-page-application"
-  }
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  // Secrets are NOT stored in this file or in git.
+  //  - local dev: .env (copy .env.example)
+  //  - production: `npx wrangler secret put <NAME>` or the Cloudflare dashboard
+  // Listing them here makes `wrangler dev` warn and `wrangler deploy` stop if one is missing.
+  "secrets": {
+    "required": ["ADMIN_PASSWORD_HASH", "SESSION_SECRET"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "hospital-medicines",
+      // Replace with the id printed by: npx wrangler d1 create hospital-medicines
+      "database_id": "REPLACE_WITH_YOUR_DATABASE_ID",
+      "migrations_dir": "migrations"
+    }
+  ]
 }

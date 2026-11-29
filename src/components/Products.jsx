@@ -1,17 +1,38 @@
-import { useMemo, useState } from 'react';
-import { categories, products, store } from '../storeData.js';
+import { useEffect, useMemo, useState } from 'react';
+import { store } from '../storeData.js';
+import { MEDICINE_TYPES } from '../medicineTypes.js';
+import { fetchMedicines } from '../api.js';
 import Section from './Section.jsx';
 
 export default function Products() {
-  const [cat, setCat] = useState('All');
+  const [medicines, setMedicines] = useState([]);
+  const [status, setStatus] = useState('loading'); // loading | ready | error
+  const [type, setType] = useState('All');
   const [query, setQuery] = useState('');
+
+  useEffect(() => {
+    fetchMedicines()
+      .then((list) => {
+        setMedicines(list);
+        setStatus('ready');
+      })
+      .catch(() => setStatus('error'));
+  }, []);
+
+  // Only show filter chips for types that actually have medicines.
+  const types = useMemo(() => {
+    const used = new Set(medicines.map((m) => m.type));
+    return ['All', ...MEDICINE_TYPES.filter((t) => used.has(t))];
+  }, [medicines]);
 
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return products.filter(
-      (p) => (cat === 'All' || p.category === cat) && (!q || p.name.toLowerCase().includes(q))
+    return medicines.filter(
+      (m) =>
+        (type === 'All' || m.type === type) &&
+        (!q || m.name.toLowerCase().includes(q) || m.manufacturer.toLowerCase().includes(q))
     );
-  }, [cat, query]);
+  }, [medicines, type, query]);
 
   const ask = (name) =>
     `https://wa.me/${store.contact.whatsapp}?text=${encodeURIComponent(`Hello, is "${name}" available at ${store.name}?`)}`;
@@ -20,43 +41,73 @@ export default function Products() {
     <Section
       id="products"
       eyebrow="In the store"
-      title="Products we stock"
-      subtitle="A sample of what is available. Ask us on WhatsApp to check stock for anything else."
+      title="Medicines available"
+      subtitle="Search our medicines below. Ask us on WhatsApp to check stock for anything not listed."
     >
       <div className="product-toolbar">
         <div className="search">
           <span>🔍</span>
           <input
             type="search"
-            placeholder="Search medicines & products…"
+            placeholder="Search by medicine or company…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
-        <div className="chips">
-          {categories.map((c) => (
-            <button key={c} className={`chip ${cat === c ? 'active' : ''}`} onClick={() => setCat(c)}>
-              {c}
-            </button>
-          ))}
-        </div>
+        {types.length > 2 && (
+          <div className="chips">
+            {types.map((t) => (
+              <button key={t} className={`chip ${type === t ? 'active' : ''}`} onClick={() => setType(t)}>
+                {t}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
-      {list.length === 0 ? (
-        <p className="empty muted">No matching products. Message us and we will check stock for you.</p>
-      ) : (
+      {status === 'loading' && (
         <div className="product-grid">
-          {list.map((p) => (
-            <div className="product-card" key={p.name}>
+          {Array.from({ length: 6 }, (_, i) => <div className="product-card skeleton" key={i} />)}
+        </div>
+      )}
+
+      {status === 'error' && (
+        <p className="empty muted">Could not load the medicine list right now. Please call or WhatsApp us.</p>
+      )}
+
+      {status === 'ready' && medicines.length === 0 && (
+        <p className="empty muted">The medicine list will be available soon. Please call or WhatsApp us for availability.</p>
+      )}
+
+      {status === 'ready' && medicines.length > 0 && list.length === 0 && (
+        <p className="empty muted">No matching medicines. Message us and we will check stock for you.</p>
+      )}
+
+      {status === 'ready' && list.length > 0 && (
+        <div className="product-grid">
+          {list.map((m) => (
+            <div className={`product-card ${m.in_stock ? '' : 'out'}`} key={m.id}>
               <div className="product-top">
-                <span className="product-cat">{p.category}</span>
-                {p.rx && <span className="rx" title="Prescription required">Rx</span>}
+                <span className="product-cat">{m.type}</span>
+                <span className="badges">
+                  {m.rx && <span className="rx" title="Prescription required">Rx</span>}
+                  {!m.in_stock && <span className="oos">Out of stock</span>}
+                </span>
               </div>
-              <h4>{p.name}</h4>
-              <p className="muted small">{p.info}</p>
-              <a className="ask-link" href={ask(p.name)} target="_blank" rel="noreferrer">
-                Check availability →
-              </a>
+              <h4>{m.name}</h4>
+              {m.details && <p className="muted small">{m.details}</p>}
+              {m.manufacturer && <p className="muted small maker">by {m.manufacturer}</p>}
+              <div className="product-bottom">
+                {m.price != null && (
+                  <span className="price">
+                    ₹{m.price.toLocaleString('en-IN')}
+                    {m.price_unit && <small className="muted"> / {m.price_unit}</small>}
+                  </span>
+                )}
+                <a className="ask-link" href={ask(m.name)} target="_blank" rel="noreferrer">
+                  Check availability →
+                </a>
+              </div>
             </div>
           ))}
         </div>

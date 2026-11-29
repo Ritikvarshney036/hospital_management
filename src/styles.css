@@ -663,7 +663,7 @@ button {
   color: var(--danger);
 }
 .product-card h4 { font-size: 1rem; }
-.product-card p { margin: 0 0 8px; flex: 1; }
+.product-card p { margin: 0 0 4px; }
 .ask-link {
   font-size: 0.86rem;
   font-weight: 700;
@@ -671,6 +671,37 @@ button {
 }
 .ask-link:hover { text-decoration: underline; }
 .empty { text-align: center; padding: 30px 0; }
+.badges { display: flex; gap: 6px; }
+.oos {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.product-card.out h4 { color: var(--muted); }
+.product-card .maker { margin-top: -2px; }
+.product-bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: auto;
+  padding-top: 8px;
+}
+.price { font-weight: 800; font-size: 1.05rem; }
+.product-card.skeleton {
+  min-height: 150px;
+  background: linear-gradient(100deg, var(--surface) 30%, var(--surface-2) 50%, var(--surface) 70%);
+  background-size: 300% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+@keyframes shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: 0 0; }
+}
 
 /* ---------- Hours ---------- */
 .hours-card {

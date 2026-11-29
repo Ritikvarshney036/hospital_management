@@ -36,11 +36,17 @@ export const store = {
   // (to change it, replace that file and keep the same name; ~400px wide is enough)
   photoCaption: 'Owner & Registered Pharmacist',
 
+  // Billing (admin panel). Bills are numbered GH-00001, GH-00002, …
+  billPrefix: 'GH',
+  // Price alert (admin): warn when stockists' prices differ, or a price rises, by this % or more
+  priceAlertPct: 10,
+  billFooter: 'Thank you! Get well soon. Medicines once sold are returnable only as per store policy.',
+
   contact: {
     phone: '+91 9259136875',
     whatsapp: '919259136875', // digits only, with country code (91 for India)
     email: 'bhuvneshvarshney8@gmail.com',
-    address: 'Shri Kedarnath Hostipal, ITI Road, Opposite Lal Tal, Aligarh',
+    address: 'Shri Kedarnath Hospital, ITI Road, Opposite Lal Tal, Aligarh',
     mapQuery: 'Shri Kedarnath Hospital, ITI Road, Aligarh', // used for the "open in Google Maps" link
     // Only the src="..." part of Google Maps "Embed a map" code. Leave '' to hide the map.
     mapEmbedUrl:
@@ -76,26 +82,8 @@ export const services = [
   { icon: '🧾', title: 'Insurance & Cashless', text: 'Billing support for TPA, insurance and cashless hospital patients.' },
 ];
 
-export const categories = ['All', 'Medicines', 'Surgical', 'Devices', 'Baby & Mother', 'Wellness'];
-
-export const products = [
-  { name: 'Paracetamol 650 mg', category: 'Medicines', info: 'Strip of 15 tablets', rx: false },
-  { name: 'Amoxicillin 500 mg', category: 'Medicines', info: 'Strip of 10 capsules', rx: true },
-  { name: 'Insulin Glargine Pen', category: 'Medicines', info: 'Cold-chain stored', rx: true },
-  { name: 'ORS Sachets', category: 'Medicines', info: 'WHO formula, pack of 10', rx: false },
-  { name: 'Sterile Gauze Swabs', category: 'Surgical', info: '10 cm × 10 cm, pack of 100', rx: false },
-  { name: 'Disposable Syringes', category: 'Surgical', info: '2 ml / 5 ml / 10 ml', rx: false },
-  { name: 'Surgical Gloves', category: 'Surgical', info: 'Sterile latex, sizes 6–8', rx: false },
-  { name: 'Digital BP Monitor', category: 'Devices', info: 'Automatic upper-arm', rx: false },
-  { name: 'Glucometer Kit', category: 'Devices', info: 'With 25 test strips', rx: false },
-  { name: 'Pulse Oximeter', category: 'Devices', info: 'Fingertip, SpO₂ + pulse', rx: false },
-  { name: 'Nebulizer Machine', category: 'Devices', info: 'Compressor type', rx: false },
-  { name: 'Baby Diapers', category: 'Baby & Mother', info: 'Sizes NB to XL', rx: false },
-  { name: 'Infant Formula', category: 'Baby & Mother', info: 'Stage 1 & 2', rx: false },
-  { name: 'Prenatal Vitamins', category: 'Baby & Mother', info: 'Folic acid + iron', rx: false },
-  { name: 'Multivitamin Tablets', category: 'Wellness', info: 'Bottle of 60', rx: false },
-  { name: 'Protein Supplement', category: 'Wellness', info: 'Diabetic-friendly, 400 g', rx: false },
-];
+// Medicines are no longer listed here: they are stored in the database
+// and managed from the admin page at /admin.
 
 export const faqs = [
   { q: 'Do I need a prescription to buy medicines?', a: 'Prescription (Schedule H, H1 and X) medicines are dispensed only against a valid prescription from a registered medical practitioner. Over-the-counter items do not need one.' },

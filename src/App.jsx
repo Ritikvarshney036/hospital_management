@@ -8,6 +8,7 @@ import Hours from './components/Hours.jsx';
 import Faq from './components/Faq.jsx';
 import Contact from './components/Contact.jsx';
 import Footer from './components/Footer.jsx';
+import Admin from './admin/Admin.jsx';
 
 function getInitialTheme() {
   try {
@@ -17,8 +18,11 @@ function getInitialTheme() {
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
+const isAdminPage = window.location.pathname.replace(/\/+$/, '') === '/admin';
+
 export default function App() {
   const [theme, setTheme] = useState(getInitialTheme);
+  const toggleTheme = () => setTheme(theme === 'dark' ? 'light' : 'dark');
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -27,9 +31,11 @@ export default function App() {
     } catch {}
   }, [theme]);
 
+  if (isAdminPage) return <Admin theme={theme} onToggleTheme={toggleTheme} />;
+
   return (
     <>
-      <Navbar theme={theme} onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')} />
+      <Navbar theme={theme} onToggleTheme={toggleTheme} />
       <main>
         <Hero />
         <Licenses />
