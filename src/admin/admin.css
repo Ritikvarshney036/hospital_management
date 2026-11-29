@@ -704,14 +704,18 @@ button.btn.danger { border: 1px solid color-mix(in srgb, var(--danger) 30%, tran
     left: 0;
     right: 0;
     z-index: 40;
-    /* 8 sections: a swipeable row of equal tabs */
+    /* 9 sections: a swipeable row of tabs (the next tab peeks in at the edge) */
     display: flex;
     gap: 1px;
     overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    touch-action: pan-x;
+    scroll-snap-type: x proximity;
     scrollbar-width: none;
     height: auto;
-    overflow: visible;
-    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    padding: 8px 4px calc(6px + env(safe-area-inset-bottom));
     border-top: 1px solid var(--border);
     border-bottom: 0;
     box-shadow: 0 -8px 24px -12px rgba(0, 0, 0, 0.25);
@@ -728,7 +732,7 @@ button.btn.danger { border: 1px solid color-mix(in srgb, var(--danger) 30%, tran
   }
   .admin-nav::-webkit-scrollbar { display: none; }
   .admin-nav .nav-icon { font-size: 1.25rem; }
-  .admin-nav button { flex: 0 0 62px; font-size: 0.62rem; }
+  .admin-nav button { flex: 0 0 64px; font-size: 0.62rem; scroll-snap-align: start; }
   .report-controls .seg { width: 100%; }
   .report-controls .seg button { flex: 1; padding: 8px 6px; }
   .range { width: 100%; }
