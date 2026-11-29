@@ -3,7 +3,8 @@
 //
 // Public
 //   GET  /api/medicines                 medicines for the website (no stock numbers or costs)
-//   POST /api/login                     password (Argon2id) -> HttpOnly session cookie
+//   GET  /api/login-params              salt + Argon2id settings for the browser
+//   POST /api/login                     Argon2id key (made in the browser) -> HttpOnly session cookie
 //   POST /api/logout                    ends the current session
 //   GET  /api/session                   is this browser logged in?
 //
@@ -26,10 +27,12 @@ import {
   deleteSession,
   getSession,
   isLockedOut,
+  loginParams,
+  parsePasswordSecret,
   readSessionCookie,
   recordFailedLogin,
   sessionCookie,
-  verifyPassword,
+  verifyLoginKey,
 } from './auth.js';
 import { HttpError, json, readJson } from './http.js';
 import * as medicines from './routes/medicines.js';
@@ -46,10 +49,22 @@ const clientIp = (request) => request.headers.get('cf-connecting-ip') || 'unknow
 const userAgent = (request) => request.headers.get('user-agent') || '';
 
 /* ---------------- login / logout / session ---------------- */
-async function login({ request, env, url, ip }) {
-  if (!env.ADMIN_PASSWORD_HASH || !env.SESSION_SECRET) {
+function passwordSecret(env) {
+  const parsed = parsePasswordSecret(env.ADMIN_PASSWORD_HASH);
+  if (!parsed || !env.SESSION_SECRET) {
+    console.error('ADMIN_PASSWORD_HASH missing or in the old format: run `npm run hash-password`');
     throw new HttpError(500, 'Admin login is not configured on the server');
   }
+  return parsed;
+}
+
+// Salt + Argon2id settings the browser needs to derive the login key (not secret)
+async function getLoginParams({ env }) {
+  return json(loginParams(passwordSecret(env)));
+}
+
+async function login({ request, env, url, ip }) {
+  const parsed = passwordSecret(env);
   // Checked before running Argon2, so blocked attempts cost almost nothing.
   if (await isLockedOut(env.DB, ip)) {
     await security.audit(env, { action: 'login_blocked', detail: 'Too many wrong passwords', ip, userAgent: userAgent(request) });
@@ -57,7 +72,7 @@ async function login({ request, env, url, ip }) {
   }
 
   const body = await readJson(request);
-  if (!verifyPassword(body.password, env.ADMIN_PASSWORD_HASH)) {
+  if (!(await verifyLoginKey(body.key, parsed))) {
     await recordFailedLogin(env.DB, ip);
     await security.audit(env, { action: 'login_failed', detail: 'Wrong password', ip, userAgent: userAgent(request) });
     throw new HttpError(401, 'Wrong password');
@@ -91,6 +106,7 @@ const UUID = '([0-9a-f-]{36})';
 // [method, path, handler, activity-log action (for changes), public?]
 const routes = [
   ['GET', '/api/medicines', medicines.publicList, null, true],
+  ['GET', '/api/login-params', getLoginParams, null, true],
   ['POST', '/api/login', login, null, true],
   ['POST', '/api/logout', logout, null, true],
   ['GET', '/api/session', sessionInfo, null, true],

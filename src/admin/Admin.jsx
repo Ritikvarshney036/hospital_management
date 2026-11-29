@@ -65,7 +65,7 @@ function Login({ onSuccess }) {
         />
         {error && <p className="form-error">{error}</p>}
         <button className="btn primary" disabled={busy}>
-          {busy ? 'Checking…' : 'Log in'}
+          {busy ? 'Checking password securely…' : 'Log in'}
         </button>
         <a href="/" className="muted small back-link">← Back to website</a>
       </form>

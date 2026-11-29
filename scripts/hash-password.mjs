@@ -1,4 +1,8 @@
-// Creates the Argon2id hash for the admin password. The password itself is never stored.
+// Creates the ADMIN_PASSWORD_HASH secret. The password itself is never stored.
+//
+// Format (works on the Cloudflare Workers FREE plan):
+//   $argon2id-sha256$v=19$m=19456,t=2,p=1$<salt>$<SHA-256(Argon2id(password, salt))>
+// At login the browser runs Argon2id and sends the result; the server only does SHA-256.
 //
 //   npm run hash-password              -> prints the hash
 //   npm run hash-password -- --save    -> also writes it into secrets.production.json
@@ -7,7 +11,7 @@
 // The password is typed hidden (nothing shows on screen) and asked twice.
 
 import { argon2id } from '@noble/hashes/argon2.js';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import readline from 'node:readline';
 
@@ -16,7 +20,7 @@ const PARAMS = { m: 19456, t: 2, p: 1, dkLen: 32 };
 const SECRETS_FILE = 'secrets.production.json';
 const save = process.argv.includes('--save');
 
-const b64 = (bytes) => Buffer.from(bytes).toString('base64').replace(/=+$/, '');
+const b64 = (bytes) => Buffer.from(bytes).toString('base64');
 
 // Prompt without echoing the typed characters
 function askHidden(question) {
@@ -51,8 +55,9 @@ if (again !== password) {
 }
 
 const salt = randomBytes(16);
-const hash = argon2id(password, salt, PARAMS);
-const phc = `$argon2id$v=19$m=${PARAMS.m},t=${PARAMS.t},p=${PARAMS.p}$${b64(salt)}$${b64(hash)}`;
+const key = argon2id(password, salt, PARAMS); // same calculation the browser does at login
+const digest = createHash('sha256').update(key).digest();
+const phc = `$argon2id-sha256$v=19$m=${PARAMS.m},t=${PARAMS.t},p=${PARAMS.p}$${b64(salt)}$${b64(digest)}`;
 
 if (save) {
   const data = existsSync(SECRETS_FILE) ? JSON.parse(readFileSync(SECRETS_FILE, 'utf8')) : {};
@@ -63,7 +68,7 @@ if (save) {
   console.log(`  Deploy with:  npm run build && npx wrangler deploy --secrets-file ${SECRETS_FILE}`);
   console.log(`  Then delete ${SECRETS_FILE}.\n`);
 } else {
-  console.log('\nArgon2id hash (copy the whole line):\n');
+  console.log('\nADMIN_PASSWORD_HASH value (copy the whole line):\n');
   console.log(phc);
   console.log('\nSave it on Cloudflare as the secret ADMIN_PASSWORD_HASH (paste as-is, no backslashes),');
   console.log('or in .env for local use (write every $ as \\$).\n');

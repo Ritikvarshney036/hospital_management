@@ -47,7 +47,13 @@ const save = (base, item) =>
 
 // Public
 export const fetchMedicines = () => request('/api/medicines');
-export const login = (password) => request('/api/login', { method: 'POST', body: { password } });
+// Login: get salt/settings, derive the Argon2id key in the browser, send only the key.
+export async function login(password) {
+  const params = await request('/api/login-params');
+  const { deriveLoginKey } = await import('./admin/loginKey.js');
+  const key = await deriveLoginKey(password, params);
+  return request('/api/login', { method: 'POST', body: { key } });
+}
 export const logout = () => request('/api/logout', { method: 'POST', body: {} });
 export const checkSession = () => request('/api/session');
 

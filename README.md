@@ -13,8 +13,8 @@ A React (Vite) website for a hospital medical store, hosted on Cloudflare Worker
   - **Bills** – history by date, search, reprint, cancel (stock goes back to the same batch)
   - **Dashboard** – today's/month's sales, expired stock, expiring within 3 months, low stock
 - **Database** – everything is stored in Cloudflare D1 (SQLite), see `migrations/`.
-- **Security** – the admin password is stored only as an **Argon2id** hash; logins get an
-  8-hour signed session; 5 wrong passwords from one IP block that IP for 15 minutes.
+- **Security** – Argon2id password check (done in the browser, so it fits the Workers Free plan),
+  HttpOnly server-side sessions, CSRF checks, login lockout and an activity log (see **Security** below).
 
 Shop details (name, licences, timings, contact) are in **`src/storeData.js`**.
 Medicine types are in **`src/medicineTypes.js`**.
@@ -27,7 +27,7 @@ Medicine types are in **`src/medicineTypes.js`**.
 | `worker/index.js` | Cloudflare Worker: the `/api` endpoints |
 | `worker/auth.js` | Argon2id password check, session tokens, login lockout |
 | `migrations/` | Database tables (run with `db:migrate:*`) |
-| `scripts/hash-password.mjs` | Makes the Argon2id hash of your admin password |
+| `scripts/hash-password.mjs` | Makes the `ADMIN_PASSWORD_HASH` secret (Argon2id + SHA-256) from your password |
 | `wrangler.jsonc` | Cloudflare config |
 
 ## One-time setup on Cloudflare
@@ -42,25 +42,23 @@ npx wrangler d1 create hospital-medicines
 # 3. Create the tables in the real database
 npm run db:migrate:remote
 
-# 4. Choose your admin password and make its Argon2id hash (at least 10 characters)
-npm run hash-password
-#    then save the printed hash (the whole $argon2id$... line):
-npx wrangler secret put ADMIN_PASSWORD_HASH
+# 4. Choose your admin password (typed hidden). --save writes the hash and a random
+#    SESSION_SECRET into secrets.production.json (git-ignored)
+npm run hash-password -- --save
 
-# 5. Save a random session secret (used to sign login sessions)
-node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
-npx wrangler secret put SESSION_SECRET
+# 5. FIRST deploy only: upload code + secrets together, then delete the file
+npm run build
+npx wrangler deploy --secrets-file secrets.production.json
 
-# 6. Commit and push (Cloudflare builds and deploys automatically), or deploy directly:
-npm run deploy
+# 6. After that, push to GitHub (Cloudflare builds and deploys automatically)
 ```
 
-To **change the admin password** later, repeat step 4. To **log everyone out**, repeat step 5.
+To **change the admin password** later: `npm run hash-password`, then update the
+`ADMIN_PASSWORD_HASH` secret in the Cloudflare dashboard (or `npx wrangler secret put ADMIN_PASSWORD_HASH`).
 
-> **Cloudflare plan:** checking an Argon2id password uses about 150–250 ms of CPU.
-> The Workers **Free** plan allows 10 ms of CPU per request, so admin login can fail there
-> with error 1102. The **Workers Paid** plan ($5/month) is needed for the admin login.
-> The public website itself works on either plan.
+> **Works on the Cloudflare Workers Free plan.** The slow Argon2id step runs in the admin's
+> browser at login (~0.3 s); the server only does a SHA-256 check, well under the Free
+> plan's 10 ms CPU limit per request.
 
 ## Run locally
 
@@ -78,7 +76,7 @@ http://localhost:5173 (API calls are forwarded to the Worker on port 8787).
 
 | Protection | How |
 | --- | --- |
-| Admin password | Stored only as an **Argon2id** hash (secret `ADMIN_PASSWORD_HASH`) |
+| Admin password | Never stored or sent. The browser derives an **Argon2id** key (19 MiB, 2 passes); the secret `ADMIN_PASSWORD_HASH` holds only SHA-256 of that key, so a leak still costs a full Argon2id run per guess |
 | Brute force | 5 wrong passwords from one IP → that IP is blocked for 15 minutes |
 | Login session | Random 256-bit token in an **HttpOnly, Secure, SameSite=Strict** cookie (`__Host-` prefix); JavaScript can't read it |
 | Session storage | Server-side `sessions` table holds only an HMAC of the token; logout / revoke takes effect immediately |

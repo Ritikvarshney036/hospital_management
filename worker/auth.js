@@ -1,8 +1,13 @@
 // Admin authentication for the Worker
 //
-//  Password
-//   - Never stored. Only its Argon2id hash is kept, in the ADMIN_PASSWORD_HASH secret (PHC format):
-//        $argon2id$v=19$m=19456,t=2,p=1$<salt>$<hash>        (create with: npm run hash-password)
+//  Password (built for the Cloudflare Workers FREE plan: 10 ms CPU per request)
+//   - Argon2id is slow on purpose (~200 ms), so it runs in the admin's BROWSER, not here:
+//       browser:  key = Argon2id(password, salt, m=19456 KiB, t=2, p=1)   -> sends key
+//       server:   SHA-256(key) == stored digest ?                          -> < 1 ms CPU
+//   - The secret ADMIN_PASSWORD_HASH holds only the salt, the Argon2 settings and
+//     SHA-256(key):   $argon2id-sha256$v=19$m=19456,t=2,p=1$<salt>$<digest>
+//     (create with: npm run hash-password). The password never leaves the browser,
+//     and a leaked secret still costs a full Argon2id run per guessed password.
 //   - 5 wrong passwords from one IP within 15 minutes block that IP for 15 minutes.
 //
 //  Sessions
@@ -12,8 +17,6 @@
 //     leak does not reveal usable tokens. Changing SESSION_SECRET logs everyone out.
 //   - Sessions end after SESSION_HOURS, after IDLE_MINUTES without activity, on
 //     logout, or when revoked from the Security page.
-
-import { argon2id } from '@noble/hashes/argon2.js';
 
 export const SESSION_HOURS = 12;
 export const IDLE_MINUTES = 120;
@@ -34,28 +37,39 @@ function bytesToB64url(bytes) {
   return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-// ---------- Argon2id ----------
-function parsePhc(phc) {
-  // $argon2id$v=19$m=19456,t=2,p=1$salt$hash
-  // A PHC string never contains "\", so drop any "\$" escaping added for .env files.
-  const parts = (phc || '').trim().replace(/^['"]|['"]$/g, '').replaceAll('\\$', '$').split('$');
-  if (parts.length !== 6 || parts[1] !== 'argon2id' || parts[2] !== 'v=19') return null;
+// ---------- password check (Argon2id in the browser, SHA-256 here) ----------
+// $argon2id-sha256$v=19$m=19456,t=2,p=1$<salt b64>$<SHA-256(Argon2id key) b64>
+export function parsePasswordSecret(secret) {
+  // The value never contains "\", so drop any "\$" escaping added for .env files.
+  const parts = (secret || '').trim().replace(/^['"]|['"]$/g, '').replaceAll('\\$', '$').split('$');
+  if (parts.length !== 6 || parts[1] !== 'argon2id-sha256' || parts[2] !== 'v=19') return null;
   const params = Object.fromEntries(parts[3].split(',').map((kv) => kv.split('=')));
   const m = Number(params.m), t = Number(params.t), p = Number(params.p);
-  if (![m, t, p].every((n) => Number.isInteger(n) && n > 0)) return null;
-  return { m, t, p, salt: b64ToBytes(parts[4]), hash: b64ToBytes(parts[5]) };
+  if (![m, t, p].every((n) => Number.isInteger(n) && n > 0) || m < 8192 || t < 1) return null;
+  try {
+    const salt = b64ToBytes(parts[4]);
+    const digest = b64ToBytes(parts[5]);
+    if (salt.length < 16 || digest.length !== 32) return null;
+    return { m, t, p, salt: parts[4], digest };
+  } catch {
+    return null;
+  }
 }
 
-export function verifyPassword(password, phc) {
-  const parsed = parsePhc(phc);
-  if (!parsed || typeof password !== 'string' || !password || password.length > 256) return false;
-  const derived = argon2id(enc.encode(password), parsed.salt, {
-    m: parsed.m,
-    t: parsed.t,
-    p: parsed.p,
-    dkLen: parsed.hash.length,
-  });
-  return derived.length === parsed.hash.length && crypto.subtle.timingSafeEqual(derived, parsed.hash);
+// What the browser needs to derive the key (salt and settings are not secret)
+export const loginParams = (parsed) => ({ algorithm: 'argon2id', m: parsed.m, t: parsed.t, p: parsed.p, dkLen: 32, salt: parsed.salt });
+
+export async function verifyLoginKey(keyB64, parsed) {
+  if (!parsed || typeof keyB64 !== 'string' || keyB64.length < 40 || keyB64.length > 64) return false;
+  let key;
+  try {
+    key = b64ToBytes(keyB64);
+  } catch {
+    return false;
+  }
+  if (key.length !== 32) return false;
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', key));
+  return crypto.subtle.timingSafeEqual(digest, parsed.digest);
 }
 
 // ---------- session cookie ----------
