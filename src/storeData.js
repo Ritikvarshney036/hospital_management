@@ -12,7 +12,7 @@ const dailySlots = [
 export const store = {
   name: 'Good Health Medical Store',
   tagline: 'Licensed hospital medical store, open all 7 days',
-  hospital: 'Shri Kedarnath Hostipal, ITI Road, Opposite Lal Tal, Aligarh',
+  hospital: 'Shri Kedarnath Hospital, ITI Road, Opposite Lal Tal, Aligarh',
   established: 2002,
 
   // Licences & registrations, shown in the "Licence" section
@@ -22,7 +22,7 @@ export const store = {
     // { label: 'GSTIN', value: '27ABCDE1234F1Z5', note: 'Goods & Services Tax registration' },
     // { label: 'FSSAI Licence No.', value: '11521999000123', note: 'Nutrition & food supplements' },
   ],
-  licenseValidTill: '21 June 2027',
+  licenseValidTill: '14 May 2027',
   issuingAuthority: 'Uttar Pradesh Food Safety and Drug Administration',
 
   pharmacist: {
@@ -79,7 +79,7 @@ export const services = [
   { icon: '🩺', title: 'Surgical Items', text: 'Dressings, syringes, catheters, gloves and OT consumables.' },
   { icon: '🧪', title: 'Cold-Chain Storage', text: 'Insulin, vaccines and injectables kept at the correct temperature.' },
   { icon: '🏠', title: 'Home Delivery', text: 'Discharge medicines delivered to your home within the city.' },
-  { icon: '🧾', title: 'Insurance & Cashless', text: 'Billing support for TPA, insurance and cashless hospital patients.' },
+  { icon: '🧾', title: 'Cashless', text: 'Billing support for TPA and cashless hospital patients.' },
 ];
 
 // Medicines are no longer listed here: they are stored in the database

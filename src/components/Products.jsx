@@ -4,6 +4,8 @@ import { MEDICINE_TYPES } from '../medicineTypes.js';
 import { fetchMedicines } from '../api.js';
 import Section from './Section.jsx';
 
+const rupees = (n) => `₹${n.toLocaleString('en-IN', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
+
 export default function Products() {
   const [medicines, setMedicines] = useState([]);
   const [status, setStatus] = useState('loading'); // loading | ready | error
@@ -98,11 +100,28 @@ export default function Products() {
               {m.details && <p className="muted small">{m.details}</p>}
               {m.manufacturer && <p className="muted small maker">by {m.manufacturer}</p>}
               <div className="product-bottom">
-                {m.price != null && (
-                  <span className="price">
-                    ₹{m.price.toLocaleString('en-IN')}
-                    {m.price_unit && <small className="muted"> / {m.price_unit}</small>}
-                  </span>
+                {(m.price != null || m.retail_price != null || m.wholesale_price != null) && (
+                  <div className="prices">
+                    {m.price != null && (
+                      <span className="price-row">
+                        <small className="muted">MRP</small>{' '}
+                        <span className={m.retail_price == null ? 'price' : m.retail_price < m.price ? 'mrp' : ''}>{rupees(m.price)}</span>
+                        {m.price_unit && <small className="muted"> / {m.price_unit}</small>}
+                      </span>
+                    )}
+                    {m.retail_price != null && (
+                      <span className="price-row">
+                        <small className="muted">Retail</small> <span className="price">{rupees(m.retail_price)}</span>
+                        <small className="muted"> / {m.pack_unit}</small>
+                      </span>
+                    )}
+                    {m.wholesale_price != null && (
+                      <span className="price-row">
+                        <small className="muted">Wholesale</small> <span className="price">{rupees(m.wholesale_price)}</span>
+                        <small className="muted"> / {m.pack_unit}</small>
+                      </span>
+                    )}
+                  </div>
                 )}
                 <a className="ask-link" href={ask(m.name)} target="_blank" rel="noreferrer">
                   Check availability →

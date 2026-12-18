@@ -115,6 +115,7 @@ const routes = [
 
   ['GET', '/api/admin/medicines', medicines.list],
   ['POST', '/api/admin/medicines', medicines.create, 'medicine.create'],
+  ['PUT', '/api/admin/medicines/prices', medicines.updatePrices, 'medicine.prices'],
   ['PUT', `/api/admin/medicines/${N}`, medicines.update, 'medicine.update'],
   ['DELETE', `/api/admin/medicines/${N}`, medicines.remove, 'medicine.delete'],
 

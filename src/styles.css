@@ -362,6 +362,26 @@ button {
   text-align: center;
   color: var(--primary-strong);
   word-break: break-all;
+  display: grid;
+  gap: 10px;
+}
+.hero-licence-row {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.hero-licence-row + .hero-licence-row {
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+}
+.hero-licence-form {
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 .hero-card dl {
   margin: 0;
@@ -692,6 +712,9 @@ button {
   padding-top: 8px;
 }
 .price { font-weight: 800; font-size: 1.05rem; }
+.prices { display: flex; flex-direction: column; gap: 2px; }
+.price-row { white-space: nowrap; }
+.price-row .mrp { text-decoration: line-through; color: var(--muted, #6b7280); }
 .product-card.skeleton {
   min-height: 150px;
   background: linear-gradient(100deg, var(--surface) 30%, var(--surface-2) 50%, var(--surface) 70%);

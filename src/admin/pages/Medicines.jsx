@@ -16,6 +16,8 @@ const EMPTY = {
   pack_unit: 'Strip',
   pack_size: 10,
   unit_name: 'Tablet',
+  retail_price: '',
+  wholesale_price: '',
 };
 
 function MedicineForm({ initial, units, onSaved, onCancel }) {
@@ -81,6 +83,18 @@ function MedicineForm({ initial, units, onSaved, onCancel }) {
             ? `1 ${form.pack_unit} = ${form.pack_size} ${form.unit_name}. You can sell full ${form.pack_unit} or single ${form.unit_name}.`
             : `Sold only as whole ${form.pack_unit} (units per pack is 1).`}
         </p>
+      </fieldset>
+
+      <fieldset className="packing span-all">
+        <legend>Selling price <small className="muted">(per {form.pack_unit || 'pack'})</small></legend>
+        <label>
+          Retail price (₹)
+          <input type="number" min="0" step="0.01" value={form.retail_price ?? ''} onChange={set('retail_price')} placeholder="e.g. 32.50" />
+        </label>
+        <label>
+          Wholesale price (₹)
+          <input type="number" min="0" step="0.01" value={form.wholesale_price ?? ''} onChange={set('wholesale_price')} placeholder="e.g. 27.00" />
+        </label>
       </fieldset>
 
       <label>
@@ -180,6 +194,163 @@ function Batches({ medicine, go, onChanged }) {
   );
 }
 
+// Bulk price editor: change retail / wholesale price of many medicines, then save them all together
+const asText = (v) => (v == null ? '' : String(v));
+const PRICE_KEYS = [['retail_price', 'Retail'], ['wholesale_price', 'Wholesale']];
+
+function PriceEditor({ meds, onSaved, onClose }) {
+  const notify = useToast();
+  const [draft, setDraft] = useState({}); // { [id]: { retail_price: '12', wholesale_price: '' } } (only edited rows)
+  const [query, setQuery] = useState('');
+  const [pct, setPct] = useState('');
+  const [target, setTarget] = useState('both');
+  const [busy, setBusy] = useState(false);
+
+  const value = (m, k) => (draft[m.id]?.[k] ?? asText(m[k]));
+  const setValue = (m, k, v) => setDraft((d) => ({ ...d, [m.id]: { ...d[m.id], [k]: v } }));
+  const isChanged = (m) =>
+    PRICE_KEYS.some(([k]) => draft[m.id]?.[k] !== undefined && draft[m.id][k].trim() !== asText(m[k]));
+
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return meds.filter((m) => !q || m.name.toLowerCase().includes(q) || m.manufacturer.toLowerCase().includes(q));
+  }, [meds, query]);
+  const changed = meds.filter(isChanged);
+
+  // Raise or lower prices of the medicines shown by a percentage
+  const applyPct = () => {
+    const p = Number(pct);
+    if (!pct || !Number.isFinite(p) || p <= -100) return notify('Enter a percentage, e.g. 5 or -10', 'error');
+    const keys = target === 'both' ? PRICE_KEYS.map(([k]) => k) : [target];
+    let n = 0;
+    const next = { ...draft };
+    for (const m of shown) {
+      for (const k of keys) {
+        const text = (next[m.id]?.[k] ?? asText(m[k])).trim();
+        const cur = Number(text);
+        if (text === '' || !Number.isFinite(cur)) continue;
+        next[m.id] = { ...next[m.id], [k]: String(Math.round(cur * (1 + p / 100) * 100) / 100) };
+        n++;
+      }
+    }
+    setDraft(next);
+    notify(n ? `${p > 0 ? 'Raised' : 'Lowered'} ${n} price${n === 1 ? '' : 's'} by ${Math.abs(p)}%. Check and press Save.` : 'No prices to change');
+  };
+
+  const save = async () => {
+    for (const m of changed) {
+      for (const [k, label] of PRICE_KEYS) {
+        const v = value(m, k).trim();
+        if (v !== '' && !(Number(v) >= 0)) return notify(`${m.name}: ${label} price must be a number`, 'error');
+      }
+    }
+    setBusy(true);
+    try {
+      const items = changed.map((m) => ({
+        id: m.id,
+        retail_price: value(m, 'retail_price').trim(),
+        wholesale_price: value(m, 'wholesale_price').trim(),
+      }));
+      for (let i = 0; i < items.length; i += 500) await api.saveMedicinePrices(items.slice(i, i + 500));
+      const byId = new Map(items.map((it) => [it.id, it]));
+      const num = (v) => (v === '' ? null : Math.round(Number(v) * 100) / 100);
+      onSaved((l) =>
+        l.map((m) => (byId.has(m.id) ? { ...m, retail_price: num(byId.get(m.id).retail_price), wholesale_price: num(byId.get(m.id).wholesale_price) } : m))
+      );
+      setDraft({});
+      notify(`Saved prices of ${items.length} medicine${items.length === 1 ? '' : 's'}`);
+    } catch (err) {
+      notify(err.message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const close = () => {
+    if (changed.length && !window.confirm(`You have ${changed.length} unsaved change(s). Close without saving?`)) return;
+    onClose();
+  };
+
+  return (
+    <>
+      <p className="muted small">
+        Type new prices (per pack) in the table, or use the % tool to change many at once. Changed rows are highlighted.
+        Nothing is saved until you press <strong>Save</strong>.
+      </p>
+      <div className="list-tools price-tools">
+        <div className="search">
+          <span>🔍</span>
+          <input type="search" placeholder="Search…" value={query} onChange={(e) => setQuery(e.target.value)} />
+        </div>
+        <span className="pct-tool">
+          Change
+          <select value={target} onChange={(e) => setTarget(e.target.value)}>
+            <option value="both">both prices</option>
+            <option value="retail_price">retail price</option>
+            <option value="wholesale_price">wholesale price</option>
+          </select>
+          of {query.trim() ? `the ${shown.length} shown` : 'all'} by
+          <input type="number" step="0.1" value={pct} onChange={(e) => setPct(e.target.value)} placeholder="%" />%
+          <button type="button" className="btn ghost sm" onClick={applyPct}>Apply</button>
+        </span>
+      </div>
+
+      {shown.length === 0 ? (
+        <p className="muted">No matches.</p>
+      ) : (
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Medicine</th>
+                <th>Per</th>
+                <th className="num">Retail price (₹)</th>
+                <th className="num">Wholesale price (₹)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((m) => (
+                <tr key={m.id} className={isChanged(m) ? 'changed' : ''}>
+                  <td>
+                    <strong>{m.name}</strong>
+                    <div className="muted small">{[m.details, m.manufacturer].filter(Boolean).join(' · ')}</div>
+                  </td>
+                  <td className="small">{m.pack_unit}</td>
+                  {PRICE_KEYS.map(([k, label]) => (
+                    <td className="num" key={k}>
+                      <input
+                        className="price-input"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={value(m, k)}
+                        onChange={(e) => setValue(m, k, e.target.value)}
+                        placeholder="—"
+                        aria-label={`${label} price of ${m.name}`}
+                      />
+                      {draft[m.id]?.[k] !== undefined && draft[m.id][k].trim() !== asText(m[k]) && (
+                        <div className="muted small">was {m[k] != null ? money(m[k]) : '—'}</div>
+                      )}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <div className="form-actions sticky-save">
+        <button className="btn primary" disabled={busy || !changed.length} onClick={save}>
+          {busy ? 'Saving…' : `Save ${changed.length || ''} change${changed.length === 1 ? '' : 's'}`}
+        </button>
+        <button className="btn ghost" disabled={busy || !changed.length} onClick={() => setDraft({})}>Undo all</button>
+        <button className="btn ghost" disabled={busy} onClick={close}>Close</button>
+      </div>
+    </>
+  );
+}
+
 // Admin-defined units for the dropdowns
 function UnitsManager({ units, setUnits }) {
   const notify = useToast();
@@ -253,6 +424,7 @@ export default function Medicines({ go }) {
   const [open, setOpen] = useState(null);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
+  const [pricing, setPricing] = useState(false);
 
   const isLow = (m) => m.stock <= m.min_stock * m.pack_size;
   const list = useMemo(() => {
@@ -308,8 +480,14 @@ export default function Medicines({ go }) {
 
       <section className="admin-card">
         <div className="list-head">
-          <h2>All medicines {meds && <small className="muted">({meds.length})</small>}</h2>
+          <h2>
+            {pricing ? 'Update prices' : 'All medicines'} {meds && <small className="muted">({meds.length})</small>}
+          </h2>
+          {pricing ? null : (
           <div className="list-tools">
+            {meds?.length > 0 && (
+              <button className="btn primary sm" onClick={() => setPricing(true)}>₹ Update prices</button>
+            )}
             <select value={filter} onChange={(e) => setFilter(e.target.value)}>
               <option value="all">All</option>
               <option value="low">Low / out of stock</option>
@@ -320,9 +498,12 @@ export default function Medicines({ go }) {
               <input type="search" placeholder="Search…" value={query} onChange={(e) => setQuery(e.target.value)} />
             </div>
           </div>
+          )}
         </div>
 
-        {loading && !meds ? (
+        {pricing && meds ? (
+          <PriceEditor meds={meds} onSaved={setMeds} onClose={() => setPricing(false)} />
+        ) : loading && !meds ? (
           <Loading />
         ) : list.length === 0 ? (
           <p className="muted">{meds?.length ? 'No matches.' : 'No medicines yet. Add the first one above.'}</p>
@@ -334,6 +515,7 @@ export default function Medicines({ go }) {
                   <th>Medicine</th>
                   <th>Packing</th>
                   <th className="num">Stock</th>
+                  <th className="num">Retail / Wholesale</th>
                   <th>Next expiry</th>
                   <th className="num">GST</th>
                   <th />
@@ -356,6 +538,10 @@ export default function Medicines({ go }) {
                         )}
                         {m.expired_stock > 0 && <div className="text-bad small">+{m.expired_stock} expired</div>}
                       </td>
+                      <td className="num nowrap">
+                        <div>{m.retail_price != null ? money(m.retail_price) : <span className="muted">—</span>} <span className="muted small">retail</span></div>
+                        <div>{m.wholesale_price != null ? money(m.wholesale_price) : <span className="muted">—</span>} <span className="muted small">wholesale</span></div>
+                      </td>
                       <td>{m.next_expiry ? <ExpiryTag expiry={m.next_expiry} /> : <span className="muted">—</span>}</td>
                       <td className="num muted">{m.gst_rate}%</td>
                       <td className="num nowrap" onClick={(e) => e.stopPropagation()}>
@@ -366,7 +552,7 @@ export default function Medicines({ go }) {
                     </tr>
                     {open === m.id && (
                       <tr className="expand-row">
-                        <td colSpan={6}>
+                        <td colSpan={7}>
                           <Batches medicine={m} go={go} onChanged={reload} />
                         </td>
                       </tr>

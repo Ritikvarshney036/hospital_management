@@ -57,7 +57,16 @@ export default function Hero() {
               <span className="verified-tag">Government licensed · Drug Licence</span>
             </div>
           </div>
-          <div className="hero-licence">{store.licenses[0].value}</div>
+          <div className="hero-licence">
+            {store.licenses
+              .filter((l) => /drug licen/i.test(l.label))
+              .map((l) => (
+                <div key={l.label} className="hero-licence-row">
+                  <span className="hero-licence-form">{l.label.match(/form\s*\d+/i)?.[0] ?? 'Drug Licence'}</span>
+                  <span>{l.value}</span>
+                </div>
+              ))}
+          </div>
           <dl>
             <div><dt>Pharmacist Reg. No.</dt><dd>{store.pharmacist.registrationNo}</dd></div>
             <div><dt>Valid till</dt><dd>{store.licenseValidTill}</dd></div>

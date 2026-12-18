@@ -64,6 +64,7 @@ export const api = {
   medicines: () => admin('/medicines'),
   saveMedicine: (m) => save('/medicines', m),
   deleteMedicine: (id) => admin(`/medicines/${id}`, { method: 'DELETE' }),
+  saveMedicinePrices: (items) => admin('/medicines/prices', { method: 'PUT', body: { items } }),
 
   stockists: () => admin('/stockists'),
   saveStockist: (s) => save('/stockists', s),

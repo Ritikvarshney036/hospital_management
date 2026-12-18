@@ -878,3 +878,18 @@ button.btn.danger { border: 1px solid color-mix(in srgb, var(--danger) 30%, tran
   .inv-foot { grid-template-columns: 1fr 260px; }
   .inv-totals .grand, .inv-table th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* ---------- Bulk price editor (Medicines → Update prices) ---------- */
+.price-tools { flex-wrap: wrap; margin: 10px 0 14px; }
+.pct-tool { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.pct-tool input { width: 80px; }
+.price-input { width: 110px; text-align: right; }
+.data-table tr.changed td { background: color-mix(in srgb, var(--primary, #0f766e) 10%, transparent); }
+.sticky-save {
+  position: sticky;
+  bottom: 0;
+  padding: 12px 0;
+  background: var(--surface);
+  border-top: 1px solid var(--border, #e5e7eb);
+  z-index: 2;
+}
