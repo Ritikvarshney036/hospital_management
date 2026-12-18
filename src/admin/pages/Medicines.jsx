@@ -16,6 +16,7 @@ const EMPTY = {
   pack_unit: 'Strip',
   pack_size: 10,
   unit_name: 'Tablet',
+  mrp: '',
   retail_price: '',
   wholesale_price: '',
 };
@@ -87,6 +88,10 @@ function MedicineForm({ initial, units, onSaved, onCancel }) {
 
       <fieldset className="packing span-all">
         <legend>Selling price <small className="muted">(per {form.pack_unit || 'pack'})</small></legend>
+        <label>
+          MRP (₹)
+          <input type="number" min="0" step="0.01" value={form.mrp ?? ''} onChange={set('mrp')} placeholder="e.g. 35.00" />
+        </label>
         <label>
           Retail price (₹)
           <input type="number" min="0" step="0.01" value={form.retail_price ?? ''} onChange={set('retail_price')} placeholder="e.g. 32.50" />
@@ -196,7 +201,7 @@ function Batches({ medicine, go, onChanged }) {
 
 // Bulk price editor: change retail / wholesale price of many medicines, then save them all together
 const asText = (v) => (v == null ? '' : String(v));
-const PRICE_KEYS = [['retail_price', 'Retail'], ['wholesale_price', 'Wholesale']];
+const PRICE_KEYS = [['mrp', 'MRP'], ['retail_price', 'Retail'], ['wholesale_price', 'Wholesale']];
 
 function PriceEditor({ meds, onSaved, onClose }) {
   const notify = useToast();
@@ -248,6 +253,7 @@ function PriceEditor({ meds, onSaved, onClose }) {
     try {
       const items = changed.map((m) => ({
         id: m.id,
+        mrp: value(m, 'mrp').trim(),
         retail_price: value(m, 'retail_price').trim(),
         wholesale_price: value(m, 'wholesale_price').trim(),
       }));
@@ -255,7 +261,7 @@ function PriceEditor({ meds, onSaved, onClose }) {
       const byId = new Map(items.map((it) => [it.id, it]));
       const num = (v) => (v === '' ? null : Math.round(Number(v) * 100) / 100);
       onSaved((l) =>
-        l.map((m) => (byId.has(m.id) ? { ...m, retail_price: num(byId.get(m.id).retail_price), wholesale_price: num(byId.get(m.id).wholesale_price) } : m))
+        l.map((m) => (byId.has(m.id) ? { ...m, mrp: num(byId.get(m.id).mrp), retail_price: num(byId.get(m.id).retail_price), wholesale_price: num(byId.get(m.id).wholesale_price) } : m))
       );
       setDraft({});
       notify(`Saved prices of ${items.length} medicine${items.length === 1 ? '' : 's'}`);
@@ -285,7 +291,8 @@ function PriceEditor({ meds, onSaved, onClose }) {
         <span className="pct-tool">
           Change
           <select value={target} onChange={(e) => setTarget(e.target.value)}>
-            <option value="both">both prices</option>
+            <option value="both">all prices</option>
+            <option value="mrp">MRP</option>
             <option value="retail_price">retail price</option>
             <option value="wholesale_price">wholesale price</option>
           </select>
@@ -304,6 +311,7 @@ function PriceEditor({ meds, onSaved, onClose }) {
               <tr>
                 <th>Medicine</th>
                 <th>Per</th>
+                <th className="num">MRP (₹)</th>
                 <th className="num">Retail price (₹)</th>
                 <th className="num">Wholesale price (₹)</th>
               </tr>
@@ -519,7 +527,7 @@ export default function Medicines({ go }) {
                   <th>Medicine</th>
                   <th>Packing</th>
                   <th className="num">Stock</th>
-                  <th className="num">Retail / Wholesale</th>
+                  <th className="num">MRP / Retail / Wholesale</th>
                   <th>Next expiry</th>
                   <th className="num">GST</th>
                   <th />
@@ -543,6 +551,7 @@ export default function Medicines({ go }) {
                         {m.expired_stock > 0 && <div className="text-bad small">+{m.expired_stock} expired</div>}
                       </td>
                       <td className="num nowrap">
+                        <div>{m.mrp != null ? money(m.mrp) : <span className="muted">—</span>} <span className="muted small">MRP</span></div>
                         <div>{m.retail_price != null ? money(m.retail_price) : <span className="muted">—</span>} <span className="muted small">retail</span></div>
                         <div>{m.wholesale_price != null ? money(m.wholesale_price) : <span className="muted">—</span>} <span className="muted small">wholesale</span></div>
                       </td>

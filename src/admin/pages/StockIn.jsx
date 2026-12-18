@@ -40,7 +40,8 @@ function PriceCheck({ med, rate, packSize, unit, stockistId }) {
   );
 }
 
-const packingOf = (m) => ({ pack_unit: m.pack_unit, pack_size: m.pack_size, unit_name: m.unit_name });
+// Usual packing and MRP of the medicine (pre-fills a new batch)
+const packingOf = (m) => ({ pack_unit: m.pack_unit, pack_size: m.pack_size, unit_name: m.unit_name, mrp: m.mrp ?? '' });
 
 const blank = (stockistId = '') => ({
   medicine_id: null,

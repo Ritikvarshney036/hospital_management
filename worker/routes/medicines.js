@@ -20,7 +20,8 @@ function parseMedicine(body) {
     pack_unit: str(body.pack_unit, 20) || 'Pack',
     unit_name: str(body.unit_name, 20) || 'Unit',
     pack_size: num(body.pack_size ?? 1, 'Units per pack', { int: true, min: 1, max: 10000 }),
-    // Selling prices per pack (optional)
+    // Prices per pack (optional)
+    mrp: num(body.mrp, 'MRP', { optional: true }),
     retail_price: num(body.retail_price, 'Retail price', { optional: true }),
     wholesale_price: num(body.wholesale_price, 'Wholesale price', { optional: true }),
   };
@@ -82,11 +83,11 @@ export async function create({ env, request }) {
   const m = parseMedicine(await readJson(request));
   const row = await env.DB.prepare(
     `INSERT INTO medicines (name, type, details, manufacturer, hsn, gst_rate, rx, on_website, min_stock,
-       pack_unit, unit_name, pack_size, retail_price, wholesale_price)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`
+       pack_unit, unit_name, pack_size, mrp, retail_price, wholesale_price)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`
   )
     .bind(m.name, m.type, m.details, m.manufacturer, m.hsn, m.gst_rate, m.rx, m.on_website, m.min_stock,
-      m.pack_unit, m.unit_name, m.pack_size, m.retail_price, m.wholesale_price)
+      m.pack_unit, m.unit_name, m.pack_size, m.mrp, m.retail_price, m.wholesale_price)
     .first();
   return json(await getOne(env, row.id), 201);
 }
@@ -97,11 +98,11 @@ export async function update({ env, request, params }) {
   const res = await env.DB.prepare(
     `UPDATE medicines SET name = ?, type = ?, details = ?, manufacturer = ?, hsn = ?, gst_rate = ?,
        rx = ?, on_website = ?, min_stock = ?, pack_unit = ?, unit_name = ?, pack_size = ?,
-       retail_price = ?, wholesale_price = ?, updated_at = datetime('now')
+       mrp = ?, retail_price = ?, wholesale_price = ?, updated_at = datetime('now')
      WHERE id = ?`
   )
     .bind(m.name, m.type, m.details, m.manufacturer, m.hsn, m.gst_rate, m.rx, m.on_website, m.min_stock,
-      m.pack_unit, m.unit_name, m.pack_size, m.retail_price, m.wholesale_price, medId)
+      m.pack_unit, m.unit_name, m.pack_size, m.mrp, m.retail_price, m.wholesale_price, medId)
     .run();
   if (!res.meta.changes) throw new HttpError(404, 'Medicine not found');
   return json(await getOne(env, medId));
@@ -127,7 +128,7 @@ export async function remove({ env, params }) {
 }
 
 // Bulk price update: PUT /api/admin/medicines/prices
-//   body: { items: [{ id, retail_price, wholesale_price }, …] }  (empty price = clear it)
+//   body: { items: [{ id, mrp, retail_price, wholesale_price }, …] }  (empty price = clear it)
 const MAX_BULK = 500;
 export async function updatePrices({ env, request }) {
   const body = await readJson(request);
@@ -136,13 +137,14 @@ export async function updatePrices({ env, request }) {
   if (items.length > MAX_BULK) throw new HttpError(400, `Save at most ${MAX_BULK} medicines at a time`);
   const rows = items.map((it) => ({
     id: id(it?.id, 'Medicine id'),
+    mrp: num(it?.mrp, 'MRP', { optional: true }),
     retail_price: num(it?.retail_price, 'Retail price', { optional: true }),
     wholesale_price: num(it?.wholesale_price, 'Wholesale price', { optional: true }),
   }));
   const stmt = env.DB.prepare(
-    `UPDATE medicines SET retail_price = ?, wholesale_price = ?, updated_at = datetime('now') WHERE id = ?`
+    `UPDATE medicines SET mrp = ?, retail_price = ?, wholesale_price = ?, updated_at = datetime('now') WHERE id = ?`
   );
-  const results = await env.DB.batch(rows.map((r) => stmt.bind(r.retail_price, r.wholesale_price, r.id)));
+  const results = await env.DB.batch(rows.map((r) => stmt.bind(r.mrp, r.retail_price, r.wholesale_price, r.id)));
   const updated = results.reduce((n, r) => n + (r.meta?.changes || 0), 0);
   return json({ updated, name: `Bulk price update (${updated} medicines)` });
 }
