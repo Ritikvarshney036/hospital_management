@@ -109,13 +109,21 @@ export async function update({ env, request, params }) {
 
 export async function remove({ env, params }) {
   const medId = id(params[0], 'Medicine id');
-  const used = await env.DB.prepare('SELECT COUNT(*) AS n FROM batches WHERE medicine_id = ?').bind(medId).first();
-  if (used.n > 0) {
-    throw new HttpError(409, 'This medicine has stock entries. Delete its batches first, or untick "Show on website".');
+  // Bills keep a link to the medicine and batch they sold, so a sold medicine must stay.
+  const sold = await env.DB.prepare('SELECT COUNT(*) AS n FROM bill_items WHERE medicine_id = ?').bind(medId).first();
+  if (sold.n > 0) {
+    throw new HttpError(
+      409,
+      'This medicine is on saved bills, so it cannot be deleted. Untick "Show on website" to hide it instead.'
+    );
   }
-  const res = await env.DB.prepare('DELETE FROM medicines WHERE id = ?').bind(medId).run();
-  if (!res.meta.changes) throw new HttpError(404, 'Medicine not found');
-  return json({ ok: true });
+  // Never sold: delete its stock batches and the medicine together.
+  const [batchRes, medRes] = await env.DB.batch([
+    env.DB.prepare('DELETE FROM batches WHERE medicine_id = ?').bind(medId),
+    env.DB.prepare('DELETE FROM medicines WHERE id = ?').bind(medId),
+  ]);
+  if (!medRes.meta.changes) throw new HttpError(404, 'Medicine not found');
+  return json({ ok: true, batches_deleted: batchRes.meta.changes || 0 });
 }
 
 // Bulk price update: PUT /api/admin/medicines/prices

@@ -455,10 +455,14 @@ export default function Medicines({ go }) {
   };
 
   const remove = async (m) => {
-    if (!window.confirm(`Delete “${m.name}”?`)) return;
+    const stockNote = m.batch_count > 0
+      ? `\n\nIts ${m.batch_count} stock batch${m.batch_count === 1 ? '' : 'es'} will also be deleted.`
+      : '';
+    if (!window.confirm(`Delete “${m.name}”?${stockNote}\n\nThis cannot be undone.`)) return;
     try {
       await api.deleteMedicine(m.id);
       setMeds((l) => l.filter((x) => x.id !== m.id));
+      if (open === m.id) setOpen(null);
       notify(`Deleted “${m.name}”`);
     } catch (err) {
       notify(err.message, 'error');
